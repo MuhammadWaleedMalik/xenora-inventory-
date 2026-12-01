@@ -344,13 +344,28 @@ function Login({ onLogin, invitation, completed, activated }: {
   activated?: boolean;
 }) {
   const action = useAction();
+  const [challenge, setChallenge] = useState<{email:string;password:string}>();
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const credentials = challenge || { email: String(form.get("email")||""), password: String(form.get("password")||"") };
+    signIn(credentials, challenge ? String(form.get("code")||"") : undefined);
+  }
+
+  function signIn(credentials: {email:string;password:string}, code?:string) {
     void action.run(async () => {
-      const data = await send<{ user: StaffUser }>("auth/login", "POST", Object.fromEntries(form));
-      onLogin(data.user);
+      try {
+        const data = await send<{ user: StaffUser }>("auth/login", "POST", {...credentials,code});
+        setChallenge(undefined);
+        onLogin(data.user);
+      } catch (error) {
+        if (!code && error instanceof RequestError && error.code === "MFA_REQUIRED") {
+          setChallenge(credentials);
+          return;
+        }
+        throw error;
+      }
     });
   }
 
@@ -372,7 +387,7 @@ function Login({ onLogin, invitation, completed, activated }: {
     <div className="op-login-form-wrap">
       <div className="op-login-form">
         <span className="op-login-access"><ShieldCheck size={17} /> Staff access</span>
-        <h2>{invitation ? "Activate your account" : "Sign in to inventory"}</h2>
+        <h2>{invitation ? "Activate your account" : challenge ? "Verify your sign-in" : "Sign in to inventory"}</h2>
         <p>{invitation ? "Set a password to activate your staff invitation." : "Use your Xenora staff account."}</p>
         {activated && <p className="op-notice" role="status">Your account is active. Sign in with your new password.</p>}
         {invitation ? <form className="op-form" onSubmit={activate}>
@@ -382,12 +397,17 @@ function Login({ onLogin, invitation, completed, activated }: {
             {action.pending ? "Activating…" : "Activate account"} <ArrowRight size={17} />
           </button>
         </form> : <form onSubmit={submit} className="op-form">
-          <Field label="Email address" type="email" name="email" autoComplete="username" required />
-          <Field label="Password" type="password" name="password" autoComplete="current-password" required />
-          <Field label="Authenticator code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" placeholder="Enter if your account requires it" />
+          {challenge ? <>
+            <p>Enter the six-digit code for {challenge.email} from your authenticator app.</p>
+            <Field label="Authenticator code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required autoFocus />
+            <button className="op-button" type="button" disabled={action.pending} onClick={()=>setChallenge(undefined)}>Back to sign in</button>
+          </> : <>
+            <Field label="Email address" type="email" name="email" autoComplete="username" required />
+            <Field label="Password" type="password" name="password" autoComplete="current-password" required />
+          </>}
           <LoadState loading={false} failure={action.failure} />
           <button className="op-button op-button-primary" type="submit" disabled={action.pending}>
-            {action.pending ? "Signing in…" : "Sign in"} <ArrowRight size={17} />
+            {action.pending ? "Signing in…" : challenge ? "Verify code" : "Sign in"} <ArrowRight size={17} />
           </button>
         </form>}
       </div>
@@ -395,7 +415,9 @@ function Login({ onLogin, invitation, completed, activated }: {
   </main>;
 }
 
-function Notifications({ open, onClose, onOpenRecord, feed, admin }: {
+function Notifications({ open, onClose, onOpenRecord, feed, admin, page, onPage }: {
+  page:number;
+  onPage:(page:number)=>void;
   open: boolean;
   onClose: () => void;
   onOpenRecord: (notice: Notice) => void;
@@ -435,6 +457,7 @@ function Notifications({ open, onClose, onOpenRecord, feed, admin }: {
         }}>Open record <ArrowRight size={14} /></button>}
       </div>
     </article>)}
+    <Pager page={page} count={notices.length} onPage={onPage} />
     {admin && <div className="op-form-actions"><button className="op-button op-button-small" type="button" disabled={action.pending}
       onClick={() => { void action.run(() => send("notifications/replay", "POST"), () => {
         setFeedback("Failed notifications queued for replay.");
@@ -502,10 +525,11 @@ export function Workspace({ navigation, children, onNotice }: {
   const [invitation, setInvitation] = useState("");
   const [activated, setActivated] = useState(false);
   const [alerts, setAlerts] = useState(false);
+  const [alertPage,setAlertPage]=useState(1);
   const [security, setSecurity] = useState(false);
   const [updated, setUpdated] = useState(0);
   const alertsFeed = useRemote<Notice[] | { notifications: Notice[] }>(
-    user && !user.mfaEnrollmentRequired ? "notifications" : undefined,
+    user && !user.mfaEnrollmentRequired ? "notifications?page="+alertPage : undefined,
     30_000,
   );
   const logout = useAction();
@@ -617,7 +641,7 @@ export function Workspace({ navigation, children, onNotice }: {
         {children({ user, view, record, navigate, updated })}
       </main>
     </div>
-    <Notifications open={alerts} onClose={() => setAlerts(false)} feed={alertsFeed} admin={user.role === "main_admin"}
+    <Notifications page={alertPage} onPage={setAlertPage} open={alerts} onClose={() => setAlerts(false)} feed={alertsFeed} admin={user.role === "main_admin"}
       onOpenRecord={(notice) => onNotice(notice, navigate)} />
     {security && <Drawer title="Account security" detail="Enable two-step sign-in for your staff account." onClose={() => setSecurity(false)}>
       <MultiFactorSetup complete={() => { setSecurity(false); void session(); }} />
@@ -645,4 +669,13 @@ export function Timeline({ events }: { events: {
       </div>
     </li>)}
   </ol>;
+}
+
+
+export function Pager({page,count,limit=24,onPage}:{page:number;count:number;limit?:number;onPage:(page:number)=>void}) {
+  return <nav className="op-panel-pad op-pills" aria-label="Result pages">
+    <button className="op-button" type="button" disabled={page===1} onClick={()=>onPage(page-1)}>Previous</button>
+    <span>Page {page}</span>
+    <button className="op-button" type="button" disabled={count<limit} onClick={()=>onPage(page+1)}>Next</button>
+  </nav>;
 }

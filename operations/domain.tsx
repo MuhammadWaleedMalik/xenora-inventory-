@@ -4,7 +4,7 @@ import { ArrowRight, PackageOpen, Search } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { components } from "../api/schema";
 import {
-  dataList, Drawer, Empty, Field, labelFor, LoadState, money,
+  dataList, Drawer, Empty, Field, labelFor, LoadState, money, Pager,
   prettyDate, Select, send, Status, TextArea, Timeline, useAction, useRemote, type StaffUser,
 } from "./index";
 
@@ -190,7 +190,8 @@ export function ReturnDesk({ record, navigate, admin, canInspect, updated }: {
   canInspect: boolean;
   updated: number;
 }) {
-  const resource = useRemote<ReturnRecord[] | { returns: ReturnRecord[] }>("returns", 25_000, updated);
+  const [page,setPage]=useState(1);
+  const resource=useRemote<ReturnRecord[] | {returns:ReturnRecord[]}>("returns?"+new URLSearchParams({page:String(record?1:page),record}),25000,updated);
   const returns = dataList<ReturnRecord>(resource.data, "returns");
   const matchingOrder = record ? returns.filter((entry) => entry.orderId === record) : [];
   const selected = returns.find((entry) => entry.id === record) ?? (matchingOrder.length === 1 ? matchingOrder[0] : undefined);
@@ -206,6 +207,7 @@ export function ReturnDesk({ record, navigate, admin, canInspect, updated }: {
           aria-label={"Open return for " + entry.orderNumber} onClick={() => navigate("returns", entry.id)}>Open <ArrowRight size={14} /></button></td>
       </tr>)}</tbody>
     </table></div> : !resource.loading && !resource.failure && <Empty title="No open returns">Exchange and return cases appear here.</Empty>}
+    {!record && <Pager page={page} count={returns.length} onPage={setPage} />}
     {selected && <ReturnDrawer returnRecord={selected} admin={admin} canInspect={canInspect}
       close={() => navigate("returns")} onUpdate={() => void resource.refresh()} />}
   </>;
