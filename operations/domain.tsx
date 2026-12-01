@@ -119,7 +119,7 @@ export function OrderDrawer({ id, admin, close, onUpdate }: {
   }
 
   return <Drawer title={order ? "Order " + order.orderNumber : "Order details"}
-    detail={order ? "Placed " + prettyDate(order.createdAt) : undefined} onClose={close}>
+    detail={order ? "Placed " + prettyDate(order.createdAt) : undefined} onClose={close} closeLabel="Close order details">
     <LoadState loading={resource.loading && !order} failure={resource.failure} retry={resource.refresh} />
     {feedback && <p className="op-notice" role="status">{feedback}</p>}
     {order && <>

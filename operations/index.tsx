@@ -162,7 +162,7 @@ export function useRemote<T>(path?: string, refreshEvery?: number, refreshKey?: 
     if (refreshKey) void refresh();
   }, [refreshKey, refresh]);
 
-  return { data, failure, loading, refresh };
+  return { data, failure, loading, refresh, update: setData };
 }
 
 export function useStockEvents(refresh: () => void, enabled = true) {
@@ -284,10 +284,11 @@ export function TextArea({ label, ...props }: TextareaHTMLAttributes<HTMLTextAre
   return <label className="op-field"><span>{label}</span><textarea {...props} /></label>;
 }
 
-export function Drawer({ title, detail, onClose, children }: {
+export function Drawer({ title, detail, onClose, children, closeLabel = "Close panel" }: {
   title: string;
   detail?: string;
   onClose: () => void;
+  closeLabel?: string;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -307,7 +308,7 @@ export function Drawer({ title, detail, onClose, children }: {
     <div className="op-drawer-inner">
       <header className="op-drawer-head">
         <div><h2 id={dialogTitle}>{title}</h2>{detail && <p>{detail}</p>}</div>
-        <button className="op-icon-button" type="button" onClick={onClose} aria-label="Close panel"><X size={20} /></button>
+        <button className="op-drawer-close" type="button" onClick={onClose} aria-label={closeLabel} title={closeLabel}><span><X size={15} strokeWidth={2.3} /></span></button>
       </header>
       <div className="op-drawer-content">{children}</div>
     </div>
