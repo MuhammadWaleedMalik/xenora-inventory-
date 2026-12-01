@@ -11,16 +11,10 @@ import {
   type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from "react";
 
-export type Role = "main_admin" | "inventory_manager" | "inventory_staff";
-export type StaffUser = {
-  id: string;
-  name: string;
-  email: string;
-  role: Role;
-  active?: boolean;
-  mfaEnabled?: boolean;
-  mfaEnrollmentRequired?: boolean;
-};
+import type { components } from "../api/schema";
+
+export type StaffUser = components['schemas']['Staff'];
+export type Role = StaffUser['role'];
 export type Notice = {
   id: string;
   title?: string;

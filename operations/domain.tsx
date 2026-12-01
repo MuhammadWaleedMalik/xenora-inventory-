@@ -2,35 +2,16 @@
 
 import { ArrowRight, PackageOpen, Search } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import type { components } from "../api/schema";
 import {
   dataList, Drawer, Empty, Field, labelFor, LoadState, money,
   prettyDate, Select, send, Status, TextArea, Timeline, useAction, useRemote, type StaffUser,
 } from "./index";
 
-export type Variant = {
-  sku: string; color: string; size: string; price: number; barcode?: string; available?: number;
-};
-export type Stock = {
-  sku: string; productId: string; name: string; color: string; size: string; barcode?: string;
-  onHand: number; reserved: number; available: number; price: number;
-};
-export type OrderItem = Variant & { quantity: number; name: string; productId: string };
-export type Order = {
-  id: string; orderNumber: string; status: string; createdAt: string; expiresAt?: string;
-  confirmedAt?: string; shippedAt?: string; deliveredAt?: string;
-  customer: { name: string; phone: string; city: string; address: string; email?: string };
-  items: OrderItem[];
-  subtotal: number; shipping: number; discount: number; total: number;
-  tracking?: string; paymentStatus: string;
-  collectedAmount?: number; reconciledAmount?: number; reconciliationReference?: string;
-  refundedAmount?: number; exception?: string;
-  timeline: Parameters<typeof Timeline>[0]["events"];
-};
-export type ReturnRecord = {
-  id: string; orderId: string; orderNumber: string; status: string; sku: string;
-  replacementSku?: string; condition?: string; note?: string; createdAt: string;
-  replacementExpiresAt?: string; quantity?: number; kind?: string;
-};
+type Schemas = components['schemas'];
+export type Stock = Schemas['Stock'];
+export type Order = Schemas['Order'];
+export type ReturnRecord = Schemas['ReturnCase'];
 
 export function SearchInput({ value, onChange, label, placeholder, strong = false, autoFocus }: {
   value: string;
@@ -157,9 +138,9 @@ export function OrderDrawer({ id, admin, close, onUpdate }: {
         <h3>Delivery details</h3>
         <dl className="op-details">
           <div><dt>Customer</dt><dd>{order.customer?.name}</dd></div>
-          {admin && <div><dt>Phone</dt><dd>{order.customer?.phone}</dd></div>}
+          {admin && <div><dt>Phone</dt><dd>{"phone" in order.customer ? order.customer.phone : "—"}</dd></div>}
           <div><dt>City</dt><dd>{order.customer?.city}</dd></div>
-          {admin && <div><dt>Address</dt><dd>{order.customer?.address}</dd></div>}
+          {admin && <div><dt>Address</dt><dd>{"address" in order.customer ? order.customer.address : "—"}</dd></div>}
           {order.tracking && <div><dt>Tracking</dt><dd>{order.tracking}</dd></div>}
           {order.expiresAt && ["pending", "awaiting_confirmation"].includes(order.status) && <div><dt>Confirmation deadline</dt><dd>{prettyDate(order.expiresAt)}</dd></div>}
         </dl>
